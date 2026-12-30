@@ -69,10 +69,10 @@ def toggle_like(liker_id, target_id):
 # Settings helpers
 # ---------------------------------------------------------------------------
 SETTING_ITEMS = [
-    ("photo", "ارسال عکس", "setting_photo"),
-    ("voice", "ارسال ویس", "setting_voice"),
-    ("music", "ارسال اهنگ", "setting_music"),
-    ("video", "ارسال فیلم", "setting_video"),
+    ("setting_photo", "ارسال عکس", "setting_photo"),
+    ("setting_voice", "ارسال ویس", "setting_voice"),
+    ("setting_music", "ارسال اهنگ", "setting_music"),
+    ("setting_video", "ارسال فیلم", "setting_video"),
 ]
 
 def get_setting(user_id, key):
