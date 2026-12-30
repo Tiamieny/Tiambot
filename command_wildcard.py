@@ -124,12 +124,28 @@ def show_settings(user_id, c_chat_id):
     settings_keyboard = {"inline_keyboard": rows}
 
     # Delete previous settings message if exists
-    old_msg_id = User.getData("settings_msg_id", user=user_id)
-    if old_msg_id:
+    msg_id = User.getData("settings_msg_id", user=user_id)
+    if msg_id:
         try:
-            bot.deleteMessage(chat_id=c_chat_id, message_id=old_msg_id)
+            bot.editMessageText(
+                text="⚙️ Settings\n\nChoose what to allow in anonymous chat:",
+                chat_id=c_chat_id,
+                message_id=msg_id,
+                reply_markup=settings_keyboard
+            )
+            User.saveData("settings_msg_id", msg_id, user=user_id)
+            return
         except Exception:
-            pass
+            try:
+                bot.editMessageReplyMarkup(
+                    chat_id=c_chat_id,
+                    message_id=msg_id,
+                    reply_markup=settings_keyboard
+                )
+                User.saveData("settings_msg_id", msg_id, user=user_id)
+                return
+            except Exception:
+                pass
 
     new_msg = bot.sendMessage(
         text="⚙️ Settings\n\nChoose what to allow in anonymous chat:",
@@ -433,13 +449,7 @@ if is_callback:
 
         # Delete previous settings message and show updated one
         old_settings_id = User.getData("settings_msg_id", user=u)
-        if old_settings_id:
-            try:
-                bot.deleteMessage(chat_id=u, message_id=old_settings_id)
-            except Exception:
-                pass
-
-        show_settings(u, chat_id)
+        show_settings(u, chat_id, old_settings_id)
 
     # Settings back to menu
     elif cb_data == "settings_back":
