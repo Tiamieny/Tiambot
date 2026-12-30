@@ -168,12 +168,29 @@ def show_profile(user_id, c_chat_id, message_id=None, viewer_id=None):
     is_owner = (viewer_id == user_id)
 
     likes_count = get_likes_count(user_id)
+    
+    # Build location string: Country, State, City (English)
+    country = User.getData("user_country", user=user_id)
+    state = User.getData("user_state", user=user_id)
+    city = User.getData("user_city", user=user_id)
+
+    loc_parts = [x for x in [country, state, city] if x]
+    if loc_parts:
+        loc_str = ", ".join(loc_parts)
+    else:
+        lat = User.getData("user_latitude", user=user_id)
+        lon = User.getData("user_longitude", user=user_id)
+        if lat is not None and lon is not None:
+            loc_str = str(lat) + ", " + str(lon)
+        else:
+            loc_str = "Not specified"
+
     profile_text = ("Your Profile\n\n"
                     "Name: " + str(User.getData("user_name", user=user_id)) + "\n"
                     "Age: " + str(User.getData("user_age", user=user_id)) + "\n"
                     "Gender: " + str(User.getData("gender", user=user_id)) + "\n"
                     "Orientation: " + str(User.getData("orientation", user=user_id)) + "\n"
-                    "Location: " + str(User.getData("user_latitude", user=user_id)) + ", " + str(User.getData("user_longitude", user=user_id)))
+                    "Location: " + loc_str)
 
     keyboard_rows = [
         [{"text": "Edit Profile", "callback_data": "profile_edit"}],
