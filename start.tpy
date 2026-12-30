@@ -1,0 +1,13 @@
+keyboard = {
+    "inline_keyboard": [
+        [{"text": "English", "callback_data": "lang_en"}],
+        [{"text": "فارسی", "callback_data": "lang_fa"}]
+    ]
+}
+user_msg_id = message.message_id if hasattr(message, 'message_id') else None
+if user_msg_id:
+    try:
+        bot.deleteMessage(chat_id=message.chat.id, message_id=user_msg_id)
+    except Exception:
+        pass
+bot.sendMessage("Please select your language", reply_markup=keyboard)
