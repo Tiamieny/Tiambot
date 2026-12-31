@@ -964,6 +964,18 @@ if not is_voice and not is_photo:
     except Exception:
         pass
 chat_partner = User.getData("chat_partner", user=u)
+
+# View partner profile during chat
+if chat_partner and msg == "👤 مشاهده پروفایل":
+    user_msg_id = message.message_id if hasattr(message, "message_id") else None
+    if user_msg_id:
+        try:
+            bot.deleteMessage(chat_id=chat_id, message_id=user_msg_id)
+        except Exception:
+            pass
+    show_profile(chat_partner, chat_id, viewer_id=u)
+    raise ReturnCommand
+
 if chat_partner and not any([
     waiting_for_name, waiting_for_photo, waiting_for_location, waiting_for_menu,
     waiting_for_edit_name, waiting_for_edit_photo, waiting_for_edit_age_range,
@@ -1312,10 +1324,10 @@ if waiting_for_menu and msg in ("Settings", "Profile", "Find Person"):
             user_name = User.getData("user_name", user=u) or "ناشناس"
             partner_name = User.getData("user_name", user=partner_id) or "ناشناس"
 
-            # Chat keyboard with end button
+            # Chat keyboard with end + view profile buttons
             chat_keyboard = {
                 "keyboard": [
-                    [{"text": "❌ قطع مکالمه", "callback_data": "end_chat"}]
+                    [{"text": "👤 مشاهده پروفایل"}, {"text": "❌ قطع مکالمه"}]
                 ],
                 "resize_keyboard": True,
                 "one_time_keyboard": False
