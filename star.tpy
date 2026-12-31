@@ -110,6 +110,32 @@ def toggle_like(liker_id, target_id):
     return action, current_likes
 
 # ---------------------------------------------------------------------------
+# Friend system helpers
+# ---------------------------------------------------------------------------
+def get_friends(user_id):
+    friends = User.getData("friends", user=user_id) or []
+    if not isinstance(friends, list):
+        friends = []
+    return friends
+
+def is_friend(user_id, target_id):
+    return str(target_id) in [str(f) for f in get_friends(user_id)]
+
+def toggle_friend(user_id, target_id):
+    if user_id == target_id:
+        return "self", get_friends(user_id)
+    friends = get_friends(user_id)
+    key = str(target_id)
+    if key in friends:
+        friends.remove(key)
+        action = "removed"
+    else:
+        friends.append(key)
+        action = "added"
+    User.saveData("friends", friends, user=user_id)
+    return action, friends
+
+# ---------------------------------------------------------------------------
 # Settings helpers
 # ---------------------------------------------------------------------------
 SETTING_ITEMS = [
@@ -202,6 +228,8 @@ def show_settings(user_id, c_chat_id, message_id=None):
 
 # ---------------------------------------------------------------------------
 # Show profile (send new or edit existing message)
+# Owner view (viewer_id == user_id): no edit, no blacklist, just likes + back.
+# Viewer view (viewer_id != user_id): Like/Unlike + likes count + Add/Remove Friend + back.
 # ---------------------------------------------------------------------------
 def show_profile(user_id, c_chat_id, message_id=None, viewer_id=None):
     if viewer_id is None:
@@ -233,17 +261,22 @@ def show_profile(user_id, c_chat_id, message_id=None, viewer_id=None):
                     "Orientation: " + str(User.getData("orientation", user=user_id)) + "\n"
                     "Location: " + loc_str)
 
-    keyboard_rows = [
-        [{"text": "Edit Profile", "callback_data": "profile_edit"}],
-        [{"text": "BlackList", "callback_data": "profile_blacklist"}]
-    ]
+    keyboard_rows = []
 
-    if not is_owner:
+    if is_owner:
+        # Owner's own profile: no Edit Profile, no BlackList, no Add Friend
+        keyboard_rows.append([{"text": "❤️ " + str(likes_count) + " likes", "callback_data": "profile_likes_count_" + str(user_id)}])
+    else:
+        # Viewer viewing someone else's profile
         already_liked = has_user_liked(viewer_id, user_id)
         like_btn_text = "💔 Unlike" if already_liked else "❤️ Like"
-        keyboard_rows.append([{"text": like_btn_text, "callback_data": "profile_like"}, {"text": "❤️ " + str(likes_count) + " likes", "callback_data": "profile_likes_count"}])
-    else:
-        keyboard_rows.append([{"text": "❤️ " + str(likes_count) + " likes", "callback_data": "profile_likes_count"}])
+        keyboard_rows.append([{"text": like_btn_text, "callback_data": "profile_like_" + str(user_id)}, {"text": "❤️ " + str(likes_count) + " likes", "callback_data": "profile_likes_count_" + str(user_id)}])
+
+        if is_friend(viewer_id, user_id):
+            friend_btn_text = "🚫 Remove from Friend"
+        else:
+            friend_btn_text = "👥 Add to Friend"
+        keyboard_rows.append([{"text": friend_btn_text, "callback_data": "toggle_friend_" + str(user_id)}])
 
     keyboard_rows.append([{"text": "🔙 Back to Menu", "callback_data": "profile_back_to_menu"}])
 
@@ -539,21 +572,23 @@ if is_callback:
                 pass
         show_main_menu(u, chat_id)
 
-    # BlackList - placeholder
+    # BlackList - placeholder (button removed from profile, handler kept for safety)
     elif cb_data == "profile_blacklist":
         bot.sendMessage("BlackList feature coming soon!", chat_id=chat_id)
 
-    # Like count button - just show count via answer callback
-    elif cb_data == "profile_likes_count":
-        likes_count = get_likes_count(u)
+    # Like count button - show count via answer callback
+    elif cb_data.startswith("profile_likes_count_"):
+        target_id = int(cb_data.split("_")[-1])
+        likes_count = get_likes_count(target_id)
         try:
             bot.answerCallbackQuery(call.id, text="❤️ This profile has " + str(likes_count) + " likes", show_alert=True)
         except Exception:
             pass
 
     # Like / Unlike profile (cannot like yourself)
-    elif cb_data == "profile_like":
-        action, new_count = toggle_like(u, u)
+    elif cb_data.startswith("profile_like_"):
+        target_id = int(cb_data.split("_")[-1])
+        action, new_count = toggle_like(u, target_id)
         if action == "self":
             try:
                 bot.answerCallbackQuery(call.id, text="❌ You cannot like yourself!", show_alert=True)
@@ -568,9 +603,29 @@ if is_callback:
             except Exception:
                 pass
             bot_msg_id = User.getData("bot_message_id", user=u)
-            show_profile(u, chat_id, bot_msg_id if bot_msg_id else message_id, viewer_id=u)
+            show_profile(target_id, chat_id, bot_msg_id if bot_msg_id else message_id, viewer_id=u)
 
-    # Edit Profile - show edit options
+    # Add / Remove from Friend
+    elif cb_data.startswith("toggle_friend_"):
+        target_id = int(cb_data.split("_")[-1])
+        action, friends = toggle_friend(u, target_id)
+        if action == "self":
+            try:
+                bot.answerCallbackQuery(call.id, text="❌ You cannot add yourself!", show_alert=True)
+            except Exception:
+                pass
+        else:
+            try:
+                if action == "added":
+                    bot.answerCallbackQuery(call.id, text="👥 Added to friends!")
+                else:
+                    bot.answerCallbackQuery(call.id, text="🚫 Removed from friends!")
+            except Exception:
+                pass
+            bot_msg_id = User.getData("bot_message_id", user=u)
+            show_profile(target_id, chat_id, bot_msg_id if bot_msg_id else message_id, viewer_id=u)
+
+    # Edit Profile - show edit options (button removed from profile, handler kept for safety)
     elif cb_data == "profile_edit":
         edit_keyboard = {
             "inline_keyboard": [
@@ -807,7 +862,7 @@ if is_callback:
                 new_msg_id2 = None
             if new_msg_id2:
                 User.saveData("main_menu_msg_id", new_msg_id2, user=partner_id)
- 
+  
     raise ReturnCommand
 
 # ---------------------------------------------------------------------------
