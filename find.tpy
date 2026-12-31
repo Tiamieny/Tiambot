@@ -1,0 +1,92 @@
+# Telegram Bot - Command: /find
+# Platform: Telebot Creator (typ) - https://telebotcreator.com
+# Description: Yaft shakhs - join waiting queue and match with a partner.
+# NOTE: No import statements allowed in Telebot Creator.
+
+chat_id = message.chat.id if hasattr(message, 'chat') else u
+
+# Check global waiting queue
+try:
+    waiting_queue = Bot.getData("find_person_queue") or []
+except Exception:
+    waiting_queue = []
+if not isinstance(waiting_queue, list):
+    waiting_queue = []
+
+# Remove self if already in queue
+if u in waiting_queue:
+    waiting_queue.remove(u)
+    try:
+        Bot.saveData("find_person_queue", waiting_queue)
+    except Exception:
+        pass
+    bot.sendMessage(text="شما از صف انتظار خارج شدید.", chat_id=chat_id)
+    raise ReturnCommand
+
+if waiting_queue:
+    # Match with first waiting user
+    partner_id = waiting_queue.pop(0)
+    try:
+        Bot.saveData("find_person_queue", waiting_queue)
+    except Exception:
+        pass
+
+    # Set up connection for both
+    User.saveData("chat_partner", partner_id, user=u)
+    User.saveData("chat_partner", u, user=partner_id)
+    User.saveData("waiting_for_find_person", False, user=u)
+    User.saveData("waiting_for_find_person", False, user=partner_id)
+    User.saveData("waiting_for_menu", False, user=u)
+    User.saveData("waiting_for_menu", False, user=partner_id)
+
+    # Get names
+    user_name = User.getData("user_name", user=u) or "ناشناس"
+    partner_name = User.getData("user_name", user=partner_id) or "ناشناس"
+
+    # Chat keyboard with end + view profile buttons
+    chat_keyboard = {
+        "keyboard": [
+            [{"text": "👤 مشاهده پروفایل"}, {"text": "❌ قطع مکالمه"}]
+        ],
+        "resize_keyboard": True,
+        "one_time_keyboard": False
+    }
+
+    # Notify both users
+    conn_msg1 = bot.sendMessage(
+        text="✅ شما به " + partner_name + " وصل شدید!",
+        chat_id=u,
+        reply_markup=chat_keyboard
+    )
+    conn_msg2 = bot.sendMessage(
+        text="✅ شما به " + user_name + " وصل شدید!",
+        chat_id=partner_id,
+        reply_markup=chat_keyboard
+    )
+    # Track connection messages for deletion on chat end
+    try:
+        ids1 = []
+        if hasattr(conn_msg1, 'message_id') and conn_msg1.message_id:
+            ids1.append(conn_msg1.message_id)
+        User.saveData("chat_msg_ids", ids1, user=u)
+    except Exception:
+        pass
+    try:
+        ids2 = []
+        if hasattr(conn_msg2, 'message_id') and conn_msg2.message_id:
+            ids2.append(conn_msg2.message_id)
+        User.saveData("chat_msg_ids", ids2, user=partner_id)
+    except Exception:
+        pass
+else:
+    # Add to waiting queue
+    waiting_queue.append(u)
+    Bot.saveData("find_person_queue", waiting_queue)
+    User.saveData("waiting_for_find_person", True, user=u)
+    User.saveData("waiting_for_menu", True, user=u)
+    bot.sendMessage(
+        text="⏳ صبر کنید، این ممکنه تقریبا 2 دقیقه طول بکشد...",
+        chat_id=chat_id,
+    )
+
+raise ReturnCommand

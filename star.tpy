@@ -160,7 +160,7 @@ def toggle_setting(user_id, key):
 def show_main_menu(user_id, c_chat_id):
     menu_keyboard = {
         "keyboard": [
-            [{"text": "Find Person"}],
+            [{"text": "/find"}],
             [{"text": "Settings"}],
             [{"text": "Profile"}]
         ],
@@ -830,7 +830,7 @@ if is_callback:
         # Return to main menu
         menu_keyboard = {
             "keyboard": [
-                [{"text": "Find Person"}],
+                [{"text": "/find"}],
                 [{"text": "Settings"}],
                 [{"text": "Profile"}]
             ],
@@ -918,7 +918,7 @@ if msg == "❌ قطع مکالمه":
         # Send main menu to partner
         menu_keyboard = {
             "keyboard": [
-                [{"text": "Find Person"}],
+                [{"text": "/find"}],
                 [{"text": "Settings"}],
                 [{"text": "Profile"}]
             ],
@@ -945,7 +945,7 @@ if msg == "❌ قطع مکالمه":
     # Return to main menu
     menu_keyboard = {
         "keyboard": [
-            [{"text": "Find Person"}],
+            [{"text": "/find"}],
             [{"text": "Settings"}],
             [{"text": "Profile"}]
         ],
@@ -1276,7 +1276,7 @@ if waiting_for_location and msg == "Skip":
     raise ReturnCommand
 
 # Handle menu button clicks
-if waiting_for_menu and msg in ("Settings", "Profile", "Find Person"):
+if waiting_for_menu and msg in ("Settings", "Profile"):
     User.saveData("waiting_for_menu", False, user=u)
     if msg == "Settings":
         user_msg_id = message.message_id if hasattr(message, 'message_id') else None
@@ -1308,118 +1308,6 @@ if waiting_for_menu and msg in ("Settings", "Profile", "Find Person"):
                 pass
         show_profile(u, chat_id, viewer_id=u)
         User.saveData("waiting_for_menu", True, user=u)
-    elif msg == "Find Person":
-        user_msg_id = message.message_id if hasattr(message, 'message_id') else None
-        if user_msg_id:
-            try:
-                bot.deleteMessage(chat_id=u, message_id=user_msg_id)
-            except Exception:
-                pass
-        main_menu_msg_id = User.getData("main_menu_msg_id", user=u)
-        if main_menu_msg_id:
-            try:
-                bot.deleteMessage(chat_id=u, message_id=main_menu_msg_id)
-            except Exception:
-                pass
-
-        # Show waiting message
-        wait_msg = bot.sendMessage(
-            text="⏳ صبر کنید، این ممکنه تقریبا 2 دقیقه طول بکشد...",
-            chat_id=u,
-        )
-        try:
-            wait_msg_id = wait_msg.message_id if hasattr(wait_msg, 'message_id') else None
-        except Exception:
-            wait_msg_id = None
-
-        # Check global waiting queue
-        try:
-            waiting_queue = Bot.getData("find_person_queue") or []
-        except Exception:
-            waiting_queue = []
-        if not isinstance(waiting_queue, list):
-            waiting_queue = []
-
-        # Remove self if already in queue
-        if u in waiting_queue:
-            waiting_queue.remove(u)
-
-        if waiting_queue:
-            # Match with first waiting user
-            partner_id = waiting_queue.pop(0)
-            try:
-                Bot.saveData("find_person_queue", waiting_queue)
-            except Exception:
-                pass
-
-            # Delete waiting messages for both
-            partner_wait_id = User.getData("find_person_wait_msg_id", user=partner_id)
-            if partner_wait_id:
-                try:
-                    bot.deleteMessage(chat_id=partner_id, message_id=partner_wait_id)
-                except Exception:
-                    pass
-            if wait_msg_id:
-                try:
-                    bot.deleteMessage(chat_id=u, message_id=wait_msg_id)
-                except Exception:
-                    pass
-
-            # Set up connection for both
-            User.saveData("chat_partner", partner_id, user=u)
-            User.saveData("chat_partner", u, user=partner_id)
-            User.saveData("waiting_for_find_person", False, user=u)
-            User.saveData("waiting_for_find_person", False, user=partner_id)
-            User.saveData("waiting_for_menu", False, user=u)
-            User.saveData("waiting_for_menu", False, user=partner_id)
-
-            # Get names
-            user_name = User.getData("user_name", user=u) or "ناشناس"
-            partner_name = User.getData("user_name", user=partner_id) or "ناشناس"
-
-            # Chat keyboard with end + view profile buttons
-            chat_keyboard = {
-                "keyboard": [
-                    [{"text": "👤 مشاهده پروفایل"}, {"text": "❌ قطع مکالمه"}]
-                ],
-                "resize_keyboard": True,
-                "one_time_keyboard": False
-            }
-
-            # Notify both users
-            conn_msg1 = bot.sendMessage(
-                text="✅ شما به " + partner_name + " وصل شدید!",
-                chat_id=u,
-                reply_markup=chat_keyboard
-            )
-            conn_msg2 = bot.sendMessage(
-                text="✅ شما به " + user_name + " وصل شدید!",
-                chat_id=partner_id,
-                reply_markup=chat_keyboard
-            )
-            # Track connection messages for deletion on chat end
-            try:
-                ids1 = []
-                if hasattr(conn_msg1, 'message_id') and conn_msg1.message_id:
-                    ids1.append(conn_msg1.message_id)
-                User.saveData("chat_msg_ids", ids1, user=u)
-            except Exception:
-                pass
-            try:
-                ids2 = []
-                if hasattr(conn_msg2, 'message_id') and conn_msg2.message_id:
-                    ids2.append(conn_msg2.message_id)
-                User.saveData("chat_msg_ids", ids2, user=partner_id)
-            except Exception:
-                pass
-        else:
-            # Add to waiting queue
-            waiting_queue.append(u)
-            Bot.saveData("find_person_queue", waiting_queue)
-            if wait_msg_id:
-                User.saveData("find_person_wait_msg_id", wait_msg_id, user=u)
-            User.saveData("waiting_for_find_person", True, user=u)
-            User.saveData("waiting_for_menu", True, user=u)
     raise ReturnCommand
 
 # Edit Name input
