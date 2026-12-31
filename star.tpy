@@ -602,8 +602,8 @@ if is_callback:
                     bot.answerCallbackQuery(call.id, text="💔 You unliked this profile!")
             except Exception:
                 pass
-            bot_msg_id = User.getData("bot_message_id", user=u)
-            show_profile(target_id, chat_id, bot_msg_id if bot_msg_id else message_id, viewer_id=u)
+            # Edit the existing profile message in place using message_id from callback
+            show_profile(target_id, chat_id, message_id, viewer_id=u)
 
     # Add / Remove from Friend
     elif cb_data.startswith("toggle_friend_"):
@@ -622,8 +622,8 @@ if is_callback:
                     bot.answerCallbackQuery(call.id, text="🚫 Removed from friends!")
             except Exception:
                 pass
-            bot_msg_id = User.getData("bot_message_id", user=u)
-            show_profile(target_id, chat_id, bot_msg_id if bot_msg_id else message_id, viewer_id=u)
+            # Edit the existing profile message in place using message_id from callback
+            show_profile(target_id, chat_id, message_id, viewer_id=u)
 
     # Edit Profile - show edit options (button removed from profile, handler kept for safety)
     elif cb_data == "profile_edit":
