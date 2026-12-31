@@ -15,6 +15,7 @@
 # ------------------------------------------------------------
 # Anonymous chat Telegram bot with two commands:
 #   - /start  : Language selection (English / فارسی) via inline keyboard
+#   - /find   : Find Person / waiting queue and match with partner
 #   - *       : Wildcard command that always runs
 #
 # Flow:
@@ -28,19 +29,21 @@
 #      "Who are you interested in?" with 4 orientation buttons
 #   6. User clicks an orientation button; bot edits the same message to:
 #      "Select your age range" with 9 range buttons (3x3 grid)
-#   7. User clicks an age range; bot edits the same message to:
+#   7. User clicks an age range; bot edits the message to:
 #      "Select your age (range)" with up to 9 individual age buttons + Back button
 #   8. User clicks an age; bot edits the message to confirm and asks for profile photo
-#   10. User sends location; bot deletes user's location message and the previous
-#       bot message (location request), then sends Main Menu directly (no confirmation)
-#   10b. User clicks "Skip"; bot deletes user's skip message and the previous bot
-#        message (location request), then sends Main Menu directly (no confirmation)
-#   11. Main menu: reply keyboard with "Settings", "Profile", "Find Person"
-#   12. User clicks "Profile"; bot sends profile photo/message with inline keyboard:
-#       Blacklist, Edit Profile, Back to Menu. Does NOT delete the menu message.
-#   13. User clicks "Back to Menu"; bot edits current message back to main menu
-#       (edit, not delete). No message deletion anywhere in the menu/profile flow.
-#   14. User clicks "Settings" or "Find Person"; placeholder message
+#   9. User sends location; bot deletes user's location message and the previous
+#      bot message (location request), then sends Main Menu directly (no confirmation)
+#   9b. User clicks "Skip"; bot deletes user's skip message and the previous bot
+#       message (location request), then sends Main Menu directly (no confirmation)
+#  10. Main menu: reply keyboard with "Settings", "Profile", "/find"
+#  11. User clicks "Profile"; bot sends profile photo/message with inline keyboard:
+#      Like/Unlike, likes count, Add/Remove Friend, Back to Menu.
+#      Does NOT delete the menu message.
+#  12. User clicks "Back to Menu"; bot edits current message back to main menu
+#      (edit, not delete). No message deletion anywhere in the menu/profile flow.
+#  13. User clicks "Settings" or "/find"; placeholder message or waiting queue.
+#  14. During chat: inline keyboard with "👤 مشاهده پروفایل" and "❌ قطع مکالمه".
 
 # ------------------------------------------------------------
 # 2. File List and Roles
@@ -50,6 +53,13 @@
 #   star.tpy    : Handler for * (wildcard). Always runs.
 #                  - Handles inline keyboard button clicks (edits message)
 #                  - Receives user's name text and saves it
+#                  - Registration flow: name -> gender -> orientation -> age -> photo -> location -> menu
+#                  - Profile view (owner and viewer), Like/Unlike, Add/Remove Friend
+#                  - Settings toggle (photo, voice, music, video)
+#                  - Anonymous chat forwarding between partners
+#                  - End chat (❌ قطع مکالمه)
+#   find.tpy    : Handler for /find command. Waiting queue + match partner.
+#   test.tpy    : Test command for TPY routing validation.
 #   README.txt  : This documentation file
 
 # ------------------------------------------------------------
@@ -170,7 +180,7 @@
 #   1. Go to https://telebotcreator.com/ and log in
 #   2. Get a bot token from @BotFather on Telegram (/newbot)
 #   3. Enter the token in the Telebot Creator dashboard
-#   4. Upload start.tpy, Start.tpy, star.tpy in the Commands section
+#   4. Upload start.tpy, Start.tpy, star.tpy, find.tpy in the Commands section
 #   5. Click Start to activate the bot
 #   6. Send /start in Telegram to test
 
@@ -220,24 +230,16 @@
 #   Step 9 (send location):
 #     User: [location]
 #     Bot (deletes user's location + location request message, sends): Main Menu
-#                        Reply keyboard: [Settings] [Profile] [Find Person]
+#                        Reply keyboard: [Settings] [Profile] [/find]
 #
 #   Step 9b (click skip):
 #     User clicks "Skip"
 #     Bot (deletes user's skip message + location request message, sends): Main Menu
-#                        Reply keyboard: [Settings] [Profile] [Find Person]
+#                        Reply keyboard: [Settings] [Profile] [/find]
 #
 #   Step 10 (click menu option):
-#     User clicks "Settings" / "Profile" / "Find Person"
+#     User clicks "Settings" / "Profile" / "/find"
 #     Bot responds with placeholder or profile info
-#
-#   Step 9 (send location):
-#     User: [location]
-#     Bot (deletes location message, edits same message): "لوکیشن ذخیره شد!"
-#
-#   Step 9b (click skip):
-#     User clicks "رد کردن"
-#     Bot (edits same message): "مرحله لوکیشن رد شد."
 
 # ------------------------------------------------------------
 # 10. Age Range Definitions (AGE_RANGES)
@@ -255,6 +257,51 @@
 #
 # When a range is selected, up to 9 individual ages from that range are shown
 # as buttons, plus a "Back" button to return to range selection.
+
+# ------------------------------------------------------------
+# 11. TPY Command Routing Rules (VERIFIED)
+# ------------------------------------------------------------
+# Each "command" is a separate script executed with `exec`; functions and
+# variables inside one command exist ONLY within that command. `u`, `message`
+# and `params` are pre-available. Do NOT assume this platform behaves like others.
+
+# Routing (which command runs):
+#   1. Text message: exact command name runs; if not found, `*` runs.
+#   2. Inline button click: `callback_data` itself is the command name.
+#      - Starts with "/" (e.g. "/like 123"): first word is the command (`/like`),
+#        rest goes to `params` ("123"). In this case `call.id` exists and is used
+#        for bot.answerCallbackQuery(call.id).
+#      - Does NOT start with "/" (e.g. "profile_like_123" or "test_plain"):
+#        no such command found, update goes to `*`.
+#   3. Reply keyboard button: button text is sent as user message.
+#      - With "/" (e.g. "/settings"): runs command `/settings`.
+#      - Without "/" (e.g. "Profile"): goes to `*`.
+#   4. Media without text (photo, voice, location, payment, membership...):
+#      enters `*` with message.text == "None", unless waiting for handleNextCommand.
+
+# Methods that actually exist (contrary to some claims):
+#   - bot.runCommand("name"): runs another command immediately.
+#     (Calling a function defined in ANOTHER command may not work because each
+#      command has its own scope.)
+#   - handleNextCommand("command_name"): redirects the NEXT user message directly
+#     to that command instead of `*`, and that command reads content from `msg`.
+#     Cleaner alternative to `waiting_for_*` flags; both methods work.
+
+# Hard TPY limitations:
+#   - import forbidden, top-level `return` forbidden (use `raise ReturnCommand`),
+#     `while` / `with` / `class` forbidden.
+#   - Only `send...` and `edit...` chat methods auto-fill chat_id; others
+#     (e.g. bot.deleteMessage, bot.sendInvoice) require explicit `chat_id`.
+#   - Messages default to HTML; escape user text with &lt;, &gt;, &amp;.
+#   - bot.getMe() does NOT work here; write bot username directly.
+#   - Shared functions (e.g. show_profile) are NOT shared between commands;
+#     keep them in one central command and call via bot.runCommand, OR repeat
+#     them in each command.
+
+# Practical conclusion:
+#   To shrink `*`, prefix ALL `callback_data` with "/" (e.g. "/profile_like_123")
+#   so each button runs its own command, and `*` only catches unknown messages,
+#   media, and remaining states. No need for a single 52-kilobyte file.
 
 # ------------------------------------------------------------
 # End of documentation
