@@ -278,8 +278,6 @@ def show_profile(user_id, c_chat_id, message_id=None, viewer_id=None):
             friend_btn_text = "👥 Add to Friend"
         keyboard_rows.append([{"text": friend_btn_text, "callback_data": "toggle_friend_" + str(user_id)}])
 
-    keyboard_rows.append([{"text": "🔙 Back to Menu", "callback_data": "profile_back_to_menu"}])
-
     profile_keyboard = {"inline_keyboard": keyboard_rows}
     photo_file_id = User.getData("profile_photo_file_id", user=user_id)
     msg_type = "photo" if photo_file_id else "text"
