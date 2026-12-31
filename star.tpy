@@ -768,7 +768,7 @@ if is_callback:
             "keyboard": [
                 [{"text": "Settings"}],
                 [{"text": "Profile"}],
-                [{"text": "Find Person"}]
+                [{"text": "/find"}]
             ],
             "resize_keyboard": True,
             "one_time_keyboard": False
